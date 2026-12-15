@@ -1,0 +1,19 @@
+<div class="flex flex-wrap items-center gap-2">
+  <a href="/assets/<%= a.id %>" class="text-xs px-3 py-1.5 rounded-lg border text-gray-700 hover:bg-gray-50">Xem</a>
+
+  <% if (currentUser.role === 'admin') { %>
+    <% if (a.status !== 'disposed') { %>
+      <a href="/assets/<%= a.id %>/edit" class="text-xs px-3 py-1.5 rounded-lg border border-brand text-brand hover:bg-brand-light">Sửa</a>
+    <% } %>
+
+    <% if ((TRANSITIONS[a.status] || []).includes('disposed')) { %>
+      <form method="POST" action="/assets/<%= a.id %>/status"
+            onsubmit="return confirm('Thanh lý tài sản <%= a.asset_code %>? Sau khi thanh lý sẽ không thể sửa hay chuyển trạng thái nữa.');">
+        <input type="hidden" name="status" value="disposed">
+        <button class="text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50">Thanh lý</button>
+      </form>
+    <% } %>
+
+    <%- include('status-switch', { asset: a, hideDisposed: true }) %>
+  <% } %>
+</div>

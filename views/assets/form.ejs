@@ -1,0 +1,334 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+<%
+  const edit = mode === 'edit';
+  const val = (k) => values[k] ?? '';
+  const cls = (k, extra = '') =>
+    'w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand '
+    + (errors[k] ? 'border-red-500 ' : '') + extra;
+  const lock = 'bg-gray-100 text-gray-500 cursor-not-allowed';
+  const err = (k) => (errors[k] ? errors[k].msg : '');
+  const lbl = 'block text-sm font-medium mb-1';
+  const safeJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+
+  const formatLocation = (a) => [a.department, a.location].filter(Boolean).join(' · ');
+
+  const currentStatus = edit ? (val('status') || asset.status) : 'in_stock';
+  const statusOptions = edit ? [asset.status, ...(TRANSITIONS[asset.status] || [])] : [];
+
+  const initialHolder = values.holder !== undefined
+    ? values.holder
+    : (edit && asset.holder_name
+        ? (asset.holder_code ? `${asset.holder_code} - ${asset.holder_name}` : asset.holder_name)
+        : '');
+%>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+  <div class="flex items-center gap-3 mb-4">
+    <h1 class="text-xl font-bold"><%= title %></h1>
+    <% if (edit) { %><%- include('../partials/status-badge', { status: asset.status }) %><% } %>
+  </div>
+
+  <form id="assetForm" method="POST" enctype="multipart/form-data"
+        action="<%= edit ? '/assets/' + asset.id + '/edit' : '/assets' %>">
+    <div class="grid md:grid-cols-2 gap-4">
+
+      <!-- Cột trái: thông tin chung -->
+      <section class="bg-white rounded-xl shadow p-5 space-y-4">
+        <h2 class="font-semibold text-brand">Thông tin chung</h2>
+
+        <div>
+          <label class="<%= lbl %>">Tên tài sản *</label>
+          <input name="name" value="<%= val('name') %>" required maxlength="150" pattern=".*\S.*"
+                 title="Không được để trống hoặc chỉ gồm khoảng trắng" class="<%= cls('name') %>">
+          <p class="text-xs text-red-600 mt-1"><%= err('name') %></p>
+        </div>
+
+        <% if (edit) { %>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="<%= lbl %>">Loại</label>
+              <input value="<%= asset.category_name %>" disabled class="<%= cls('x', lock) %>">
+            </div>
+            <div>
+              <label class="<%= lbl %>">Vị trí</label>
+              <input value="<%= formatLocation(asset) %>" disabled class="<%= cls('x', lock) %>">
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 -mt-2">Loại và vị trí không thể sửa sau khi tạo.</p>
+        <% } else { %>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="<%= lbl %>">Loại *</label>
+              <select id="category_id" name="category_id" required class="<%= cls('category_id') %>">
+                <option value="">-- Chọn loại --</option>
+                <% categories.forEach((c) => { %>
+                  <option value="<%= c.id %>" <%= String(val('category_id')) === String(c.id) ? 'selected' : '' %>><%= c.name %> (<%= c.code %>)</option>
+                <% }) %>
+              </select>
+              <p class="text-xs text-red-600 mt-1"><%= err('category_id') %></p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="<%= lbl %>">Phòng ban *</label>
+                <select id="department_id" name="department_id" required class="<%= cls('department_id') %>">
+                  <option value="">-- Chọn --</option>
+                  <% departments.forEach((d) => { %>
+                    <option value="<%= d.id %>" <%= String(val('department_id')) === String(d.id) ? 'selected' : '' %>><%= d.name %> (<%= d.code %>)</option>
+                  <% }) %>
+                </select>
+              </div>
+              <div>
+                <label class="<%= lbl %>">Tầng *</label>
+                <select id="floor" name="floor" required class="<%= cls('floor') %>">
+                  <option value="">--</option>
+                  <% floors.forEach((n) => { %>
+                    <option value="<%= n %>" <%= String(val('floor')) === String(n) ? 'selected' : '' %>><%= n %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <p class="col-span-3 text-xs text-red-600"><%= err('department_id') %> <%= err('floor') %></p>
+            </div>
+          </div>
+        <% } %>
+
+        <div>
+          <label class="<%= lbl %>">Mã tài sản</label>
+          <input id="code_preview" value="<%= edit ? asset.asset_code : '' %>" readonly
+                 placeholder="Chọn loại, phòng ban và tầng để xem mã" class="<%= cls('x', lock + ' font-mono') %>">
+          <p class="text-xs text-gray-500 mt-1">
+            <%= edit ? 'Mã là định danh, không thể sửa.' : 'Mã tự động: Loại-Phòng ban-Tầng+Số máy, ví dụ PC-KT-202 (tầng 2, máy số 02).' %>
+          </p>
+        </div>
+
+        <div>
+          <label class="<%= lbl %>">Serial *</label>
+          <input id="serial" name="serial" value="<%= val('serial') %>" required maxlength="100"
+                 class="<%= cls('serial', edit ? lock : '') %>" <%= edit ? 'disabled' : '' %>>
+          <% if (edit) { %><p class="text-xs text-gray-500 mt-1">Serial không thể sửa.</p><% } %>
+          <p data-err="serial" class="text-xs text-red-600 mt-1"><%= err('serial') %></p>
+        </div>
+
+        <div>
+          <label class="<%= lbl %>">Ảnh thiết bị</label>
+          <div class="flex items-center gap-4">
+            <img id="preview" alt="" src="<%= val('image') ? '/uploads/' + val('image') : '' %>"
+                 class="w-24 h-24 rounded-lg object-cover border bg-gray-100 <%= val('image') ? '' : 'hidden' %>">
+            <div>
+              <input type="file" id="image" name="image" accept="image/png,image/jpeg,image/webp" class="text-sm">
+              <p class="text-xs text-gray-500 mt-1">JPG, PNG, WEBP, tối đa 2MB</p>
+              <p data-err="image" class="text-xs text-red-600 mt-1"><%= err('image') %></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cột phải: thông tin mua & sử dụng -->
+      <section class="bg-white rounded-xl shadow p-5 space-y-4">
+        <h2 class="font-semibold text-brand">Thông tin mua &amp; sử dụng</h2>
+
+        <div>
+          <label class="<%= lbl %>">Ngày mua *</label>
+          <input type="date" id="purchase_date" name="purchase_date" value="<%= val('purchase_date') %>"
+                 required max="<%= today %>" class="<%= cls('purchase_date') %>">
+          <p class="text-xs text-red-600 mt-1"><%= err('purchase_date') %></p>
+        </div>
+
+        <div>
+          <label class="<%= lbl %>">Giá (VNĐ) *</label>
+          <input type="number" name="price" value="<%= val('price') %>" required min="1" step="1"
+                 class="<%= cls('price') %>">
+          <p class="text-xs text-red-600 mt-1"><%= err('price') %></p>
+        </div>
+
+        <div>
+          <label class="<%= lbl %>">Hết hạn bảo hành</label>
+          <input type="date" id="warranty_expiry" name="warranty_expiry" value="<%= val('warranty_expiry') %>"
+                 class="<%= cls('warranty_expiry') %>">
+          <p class="text-xs text-red-600 mt-1"><%= err('warranty_expiry') %></p>
+        </div>
+
+        <% if (edit) { %>
+          <div>
+            <label class="<%= lbl %>">Trạng thái *</label>
+            <select id="status" name="status" required class="<%= cls('status') %>">
+              <% statusOptions.forEach((s) => { %>
+                <option value="<%= s %>" <%= currentStatus === s ? 'selected' : '' %>><%= STATUS[s].label %></option>
+              <% }) %>
+            </select>
+            <p class="text-xs text-red-600 mt-1"><%= err('status') %></p>
+          </div>
+        <% } %>
+
+        <div>
+          <label class="<%= lbl %>">Người sử dụng <span id="holderReqMark" class="text-red-600 hidden">*</span></label>
+          <input id="holder" name="holder" list="holderList" value="<%= initialHolder %>"
+                 autocomplete="off" placeholder="Chọn hoặc nhập: Mã NV - Họ tên (VD: NV005 - Trương Bảo Ngân)"
+                 class="<%= cls('holder') %>">
+          <datalist id="holderList"></datalist>
+          <p id="holderHint" class="text-xs text-gray-500 mt-1">
+            <% if (!edit) { %>
+              Máy mới mặc định <b>Lưu kho</b> nên có thể để trống, hoặc nhập sẵn người nhận theo mẫu <span class="font-mono">MãNV - Họ tên</span>.
+            <% } else { %>
+              Chọn từ danh sách theo phòng ban hoặc gõ mới theo mẫu <span class="font-mono">MãNV - Họ tên</span>.
+            <% } %>
+          </p>
+          <p class="text-xs text-red-600 mt-1"><%= err('holder') %></p>
+        </div>
+
+        <% if (!edit) { %>
+          <p class="text-xs text-gray-500">Trạng thái mặc định khi mua về: <%- include('../partials/status-badge', { status: 'in_stock' }) %></p>
+        <% } %>
+      </section>
+    </div>
+
+    <div class="flex justify-end gap-3 mt-4">
+      <a href="<%= edit ? '/assets/' + asset.id : '/assets' %>" class="px-4 py-2 rounded-lg border bg-white text-sm">Hủy</a>
+      <button id="saveBtn" class="px-6 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white text-sm font-medium">Lưu</button>
+    </div>
+  </form>
+</main>
+
+<script>
+  const form = document.getElementById('assetForm');
+  const saveBtn = document.getElementById('saveBtn');
+
+  form.addEventListener('submit', (e) => {
+    if (form.dataset.submitting === '1') { e.preventDefault(); return; }
+    form.dataset.submitting = '1';
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Đang lưu…';
+    saveBtn.classList.add('opacity-60', 'cursor-not-allowed');
+  });
+  window.addEventListener('pageshow', () => {
+    delete form.dataset.submitting;
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Lưu';
+    saveBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+  });
+
+  const purchase = document.getElementById('purchase_date');
+  const warranty = document.getElementById('warranty_expiry');
+  const syncWarranty = () => { warranty.min = purchase.value || ''; };
+  purchase.addEventListener('change', syncWarranty);
+  syncWarranty();
+
+  const imageInput = document.getElementById('image');
+  const preview = document.getElementById('preview');
+  const imageMsg = document.querySelector('[data-err="image"]');
+  imageInput.addEventListener('change', () => {
+    const f = imageInput.files[0];
+    imageMsg.textContent = '';
+    imageInput.setCustomValidity('');
+    if (!f) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      imageInput.setCustomValidity('Chỉ chấp nhận ảnh JPG, PNG, WEBP');
+    } else if (f.size > 2 * 1024 * 1024) {
+      imageInput.setCustomValidity('Ảnh tối đa 2MB');
+    }
+    imageMsg.textContent = imageInput.validationMessage;
+    if (!imageInput.validationMessage) {
+      preview.src = URL.createObjectURL(f);
+      preview.classList.remove('hidden');
+    }
+  });
+
+  const DEPTS = <%- safeJson(departments.map((d) => ({ id: d.id, name: d.name, code: d.code, floor: d.floor }))) %>;
+  const USERS = <%- safeJson(users.map((u) => ({
+    label: u.employee_code ? `${u.employee_code} - ${u.name}` : u.name,
+    department: u.department || ''
+  }))) %>;
+
+  const holderList = document.getElementById('holderList');
+  function fillHoldersByDeptName(deptName) {
+    holderList.innerHTML = '';
+    const filtered = deptName
+      ? USERS.filter((u) => u.department === deptName)
+      : USERS;
+    filtered.forEach((u) => {
+      const opt = document.createElement('option');
+      opt.value = u.label;
+      holderList.appendChild(opt);
+    });
+  }
+
+  <% if (edit) { %>
+  fillHoldersByDeptName(<%- JSON.stringify(asset.department) %>);
+
+  const statusSel = document.getElementById('status');
+  const holderInput = document.getElementById('holder');
+  const holderReqMark = document.getElementById('holderReqMark');
+  const holderHint = document.getElementById('holderHint');
+
+  function syncHolderByStatus() {
+    const st = statusSel.value;
+    if (st === 'in_stock') {
+      holderInput.value = '';
+      holderInput.disabled = true;
+      holderInput.required = false;
+      holderInput.classList.add('bg-gray-100', 'text-gray-500', 'cursor-not-allowed');
+      holderReqMark.classList.add('hidden');
+      holderHint.textContent = 'Tài sản đang lưu kho nên chưa giao cho nhân viên nào.';
+    } else {
+      holderInput.disabled = false;
+      holderInput.required = (st === 'in_use');
+      holderInput.classList.remove('bg-gray-100', 'text-gray-500', 'cursor-not-allowed');
+      holderReqMark.classList.toggle('hidden', st !== 'in_use');
+      holderHint.innerHTML = st === 'in_use'
+        ? 'Bắt buộc nhập người sử dụng theo mẫu <span class="font-mono">MãNV - Họ tên</span>.'
+        : 'Chọn từ danh sách theo phòng ban hoặc gõ mới theo mẫu <span class="font-mono">MãNV - Họ tên</span>.';
+    }
+  }
+  statusSel.addEventListener('change', syncHolderByStatus);
+  syncHolderByStatus();
+  <% } else { %>
+  const serial = document.getElementById('serial');
+  const serialMsg = document.querySelector('[data-err="serial"]');
+  serial.addEventListener('input', () => serial.setCustomValidity(''));
+  serial.addEventListener('blur', async () => {
+    const v = serial.value.trim();
+    if (!v) return;
+    try {
+      const r = await fetch('/assets/check-unique?field=serial&value=' + encodeURIComponent(v));
+      const { exists } = await r.json();
+      serial.setCustomValidity(exists ? 'Serial đã tồn tại' : '');
+      serialMsg.textContent = exists ? 'Serial đã tồn tại' : '';
+    } catch (e) {}
+  });
+
+  const catSel = document.getElementById('category_id');
+  const deptSel = document.getElementById('department_id');
+  const floorSel = document.getElementById('floor');
+  const codeBox = document.getElementById('code_preview');
+
+  const selectedDeptName = () => {
+    const d = DEPTS.find((x) => String(x.id) === deptSel.value);
+    return d ? d.name : '';
+  };
+
+  async function updatePreview() {
+    codeBox.value = '';
+    if (!catSel.value || !deptSel.value || !floorSel.value) return;
+    try {
+      const qs = new URLSearchParams({ category_id: catSel.value, department_id: deptSel.value, floor: floorSel.value });
+      const r = await fetch('/assets/next-code?' + qs);
+      const { code } = await r.json();
+      codeBox.value = code || '(đã hết số máy cho nhóm này)';
+    } catch (e) {}
+  }
+
+  // Chọn phòng ban thì tự điền tầng của phòng ban đó (IT vẫn đổi được tầng cho thiết bị mạng)
+  deptSel.addEventListener('change', () => {
+    const d = DEPTS.find((x) => String(x.id) === deptSel.value);
+    if (d) floorSel.value = String(d.floor);
+    fillHoldersByDeptName(selectedDeptName());
+    updatePreview();
+  });
+  floorSel.addEventListener('change', updatePreview);
+  catSel.addEventListener('change', updatePreview);
+
+  fillHoldersByDeptName(selectedDeptName());
+  updatePreview();
+  <% } %>
+</script>
+<%- include('../partials/footer') %>

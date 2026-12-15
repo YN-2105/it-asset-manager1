@@ -1,0 +1,153 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<% const st = ticketUi.status(t.status), pr = ticketUi.priority(t.priority_eff || t.priority), sla = ticketUi.sla(t); %>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+  <a href="/tickets" class="text-sm text-gray-500 hover:underline">← Danh sách yêu cầu</a>
+
+  <div class="flex flex-wrap items-start justify-between gap-3 mt-2 mb-4">
+    <div>
+      <p class="font-mono text-sm text-gray-500"><%= t.ticket_code %></p>
+      <h1 class="text-xl font-bold"><%= t.title %></h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs px-2 py-1 rounded-full <%= pr.cls %>"><%= pr.label %><%= t.escalated ? ' ↑' : '' %></span>
+      <span class="text-xs px-2 py-1 rounded-full <%= st.cls %>"><%= st.label %></span>
+      <% if (sla.text) { %><span class="text-sm <%= sla.cls %>"><%= sla.text %></span><% } %>
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="lg:col-span-2 space-y-4">
+      <section class="bg-white rounded-xl shadow p-5">
+        <h2 class="font-semibold mb-2">Mô tả</h2>
+        <p class="text-sm whitespace-pre-line <%= t.description ? '' : 'text-gray-400 italic' %>"><%= t.description || 'Người yêu cầu không nhập mô tả.' %></p>
+        <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm mt-4 pt-4 border-t">
+          <div><dt class="text-gray-500">Tài sản</dt>
+               <dd class="font-medium"><%= t.asset_code ? t.asset_code + ' - ' + t.asset_name : 'Không rõ' %></dd></div>
+          <div><dt class="text-gray-500">Phòng ban / vị trí</dt>
+               <dd class="font-medium"><%= t.asset_department || '-' %><%= t.asset_location ? ' / ' + t.asset_location : '' %></dd></div>
+          <div><dt class="text-gray-500">Người sử dụng</dt><dd class="font-medium"><%= t.holder_name || 'Chưa có' %></dd></div>
+          <div><dt class="text-gray-500">Người yêu cầu</dt>
+               <dd class="font-medium"><%= t.reporter_name %><%= t.reporter_department ? ' (' + t.reporter_department + ')' : '' %></dd></div>
+          <div><dt class="text-gray-500">Mức ảnh hưởng (người yêu cầu khai)</dt>
+               <dd class="font-medium"><%= ticketUi.IMPACT[t.impact] ? ticketUi.IMPACT[t.impact].label : '-' %></dd></div>
+          <div><dt class="text-gray-500">Tình trạng công việc (người yêu cầu khai)</dt>
+               <dd class="font-medium"><%= ticketUi.URGENCY[t.urgency] ? ticketUi.URGENCY[t.urgency].label : '-' %></dd></div>
+          <div><dt class="text-gray-500">Người phụ trách</dt><dd class="font-medium"><%= t.assignee_name || 'Chưa phân công' %></dd></div>
+          <div><dt class="text-gray-500">Ngày tạo</dt><dd class="font-medium"><%= t.created_at %></dd></div>
+          <% if (t.resolved_at) { %>
+            <div><dt class="text-gray-500">Giải quyết lúc</dt><dd class="font-medium"><%= t.resolved_at %></dd></div>
+          <% } %>
+        </dl>
+      </section>
+
+      <% if (t.resolution) { %>
+        <section class="bg-green-50 border border-green-200 rounded-xl p-5">
+          <h2 class="font-semibold text-green-800 mb-1">Giải pháp xử lý</h2>
+          <p class="text-sm whitespace-pre-line"><%= t.resolution %></p>
+        </section>
+      <% } %>
+
+      <section id="comments" class="bg-white rounded-xl shadow p-5">
+        <h2 class="font-semibold mb-3">Bình luận</h2>
+        <% if (!comments.length) { %><p class="text-sm text-gray-500 mb-3">Chưa có bình luận nào.</p><% } %>
+        <ul class="space-y-3 mb-4">
+          <% comments.forEach(c => { %>
+            <li class="flex gap-3">
+              <span class="w-8 h-8 shrink-0 rounded-full text-white grid place-items-center text-xs font-semibold <%= ['admin','tech'].includes(c.role) ? 'bg-brand' : 'bg-gray-500' %>"><%= ticketUi.initial(c.name) %></span>
+              <div class="flex-1 bg-gray-50 rounded-lg px-3 py-2">
+                <p class="text-xs text-gray-500"><span class="font-medium text-gray-700"><%= c.name %></span>
+                  <%= ['admin','tech'].includes(c.role) ? '(IT)' : '' %> · <%= c.created_at %></p>
+                <p class="text-sm whitespace-pre-line"><%= c.comment %></p>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+        <% if (can.comment) { %>
+          <form method="POST" action="/tickets/<%= t.id %>/comments" class="flex gap-2">
+            <input name="comment" required placeholder="Viết bình luận..." class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <button class="bg-brand hover:bg-brand-dark text-white px-4 rounded-lg text-sm font-medium">Gửi</button>
+          </form>
+        <% } else { %>
+          <p class="text-sm text-gray-500">Yêu cầu đã kết thúc, không thể bình luận thêm.</p>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="space-y-4">
+      <% if (can.accept || can.assign || can.priority || can.resolve || can.close || can.cancel) { %>
+        <section class="bg-white rounded-xl shadow p-5 space-y-4">
+          <h2 class="font-semibold">Thao tác</h2>
+
+          <% if (can.accept) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/accept">
+              <button class="w-full bg-brand hover:bg-brand-dark text-white py-2 rounded-lg font-medium">Tiếp nhận</button>
+            </form>
+          <% } %>
+
+          <% if (can.priority) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/priority" class="flex gap-2">
+              <select name="priority" aria-label="Mức ưu tiên" class="flex-1 border rounded-lg px-2 py-1.5 text-sm bg-white">
+                <% Object.keys(ticketUi.PRIORITY).forEach(k => { %>
+                  <option value="<%= k %>" <%= t.priority === k ? 'selected' : '' %>><%= ticketUi.PRIORITY[k].label %> (<%= ticketUi.PRIORITY[k].sla %>h)</option>
+                <% }) %>
+              </select>
+              <button class="border px-3 rounded-lg text-sm hover:bg-gray-50">Đổi ưu tiên</button>
+            </form>
+          <% } %>
+
+          <% if (can.assign) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/assign" class="flex gap-2">
+              <select name="assigned_to" aria-label="Phân công cho" class="flex-1 border rounded-lg px-2 py-1.5 text-sm bg-white">
+                <% admins.forEach(a => { %>
+                  <option value="<%= a.id %>" <%= t.assigned_to === a.id ? 'selected' : '' %>><%= a.name %></option>
+                <% }) %>
+              </select>
+              <button class="border px-3 rounded-lg text-sm hover:bg-gray-50">Phân công</button>
+            </form>
+          <% } %>
+
+          <% if (can.resolve) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/resolve" class="space-y-2">
+              <label for="resolution" class="block text-sm font-medium">Giải pháp xử lý</label>
+              <textarea id="resolution" name="resolution" rows="4" required minlength="5"
+                        class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
+                        placeholder="Bắt buộc nhập mới giải quyết được yêu cầu"></textarea>
+              <button class="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg font-medium">Giải quyết</button>
+            </form>
+          <% } else if (t.status === 'processing' && isStaff) { %>
+            <p class="text-sm text-gray-500">Chỉ <%= t.assignee_name %> (người phụ trách) mới giải quyết được yêu cầu này.</p>
+          <% } %>
+
+          <% if (can.close) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/close">
+              <button class="w-full bg-gray-800 hover:bg-gray-900 text-white py-2 rounded-lg font-medium">Đóng yêu cầu</button>
+            </form>
+          <% } %>
+
+          <% if (can.cancel) { %>
+            <form method="POST" action="/tickets/<%= t.id %>/cancel" onsubmit="return confirm('Hủy yêu cầu này?')">
+              <button class="w-full border border-red-300 text-red-600 hover:bg-red-50 py-2 rounded-lg text-sm">Hủy yêu cầu</button>
+            </form>
+          <% } %>
+        </section>
+      <% } %>
+
+      <section class="bg-white rounded-xl shadow p-5">
+        <h2 class="font-semibold mb-3">Nhật ký hoạt động</h2>
+        <ol class="space-y-3 border-l-2 border-gray-200 ml-1.5">
+          <% history.forEach(h => { %>
+            <li class="pl-4 relative">
+              <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full bg-brand"></span>
+              <p class="text-sm font-medium"><%= h.action %></p>
+              <p class="text-xs text-gray-500"><%= h.name %> · <%= h.created_at %></p>
+            </li>
+          <% }) %>
+        </ol>
+      </section>
+    </aside>
+  </div>
+</main>
+<%- include('../partials/footer') %>

@@ -1,0 +1,89 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<main class="max-w-2xl mx-auto px-4 py-6">
+  <h1 class="text-xl font-bold mb-4"><%= title %></h1>
+
+  <% if (formErrors && formErrors.length) { %>
+    <div class="bg-red-100 text-red-800 text-sm px-4 py-3 rounded mb-4">
+      <ul class="list-disc pl-5">
+        <% formErrors.forEach(e => { %><li><%= e %></li><% }) %>
+      </ul>
+    </div>
+  <% } %>
+
+  <form method="POST" action="<%= action %>" class="bg-white rounded-xl shadow p-6 space-y-4">
+    <div>
+      <label class="block text-sm font-medium mb-1">Thiết bị *</label>
+      <select name="asset_id" required class="w-full border rounded-lg px-3 py-2">
+        <option value="">— Chọn thiết bị —</option>
+        <% assetGroups.forEach(g => { %>
+          <optgroup label="<%= g.label %>">
+            <% g.items.forEach(a => { %>
+              <option value="<%= a.id %>" <%= String(values.asset_id) === String(a.id) ? 'selected' : '' %>>
+                <%= a.asset_code %> — <%= a.name %><%= (a.department || a.location) ? ' · ' + [a.department, a.location].filter(Boolean).join(' · ') : '' %> (<%= statusLabel[a.status] %><%= a.maintenance_interval_days ? ', chu kỳ ' + a.maintenance_interval_days + ' ngày' : '' %>)
+              </option>
+            <% }) %>
+          </optgroup>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Ngày bảo trì *</label>
+        <input type="date" name="maintenance_date" required value="<%= values.maintenance_date %>"
+               class="w-full border rounded-lg px-3 py-2">
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Hạn bảo trì tiếp theo</label>
+        <input type="date" name="next_date" value="<%= values.next_date || '' %>"
+               class="w-full border rounded-lg px-3 py-2">
+        <p class="text-xs text-gray-500 mt-1">Để trống: hệ thống tự tính theo chu kỳ của thiết bị.</p>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Kỹ thuật viên</label>
+        <select name="technician" class="w-full border rounded-lg px-3 py-2">
+          <option value="">— Chọn kỹ thuật viên —</option>
+          <% if (values.technician && !technicians.some(t => t.name === values.technician)) { %>
+            <option value="<%= values.technician %>" selected><%= values.technician %></option>
+          <% } %>
+          <% technicians.forEach(t => { %>
+            <option value="<%= t.name %>" <%= values.technician === t.name ? 'selected' : '' %>><%= t.name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Chi phí (VNĐ)</label>
+        <input type="text" inputmode="numeric" name="cost" value="<%= values.cost %>" placeholder="Để trống nếu không phát sinh chi phí"
+               class="w-full border rounded-lg px-3 py-2">
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Nội dung / ghi chú</label>
+      <textarea name="note" rows="3" class="w-full border rounded-lg px-3 py-2"><%= values.note || '' %></textarea>
+    </div>
+
+    <% if (mode === 'create') { %>
+      <div>
+        <label class="block text-sm font-medium mb-1">Cập nhật trạng thái thiết bị sau bảo trì</label>
+        <select name="set_status" class="w-full border rounded-lg px-3 py-2">
+          <option value="">Giữ nguyên trạng thái hiện tại</option>
+          <option value="in_use">Đang dùng (đã sửa xong / bảo trì xong)</option>
+          <option value="repairing">Đang sửa</option>
+          <option value="broken">Hỏng</option>
+        </select>
+      </div>
+    <% } %>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <a href="/maintenance" class="px-4 py-2 text-gray-600 hover:underline">Huỷ</a>
+      <button class="bg-brand hover:bg-brand-dark text-white px-5 py-2 rounded-lg">Lưu</button>
+    </div>
+  </form>
+</main>
+<%- include('../partials/footer') %>

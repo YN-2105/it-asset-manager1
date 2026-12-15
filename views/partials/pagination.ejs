@@ -1,0 +1,21 @@
+<%
+  const from = (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+  const start = Math.max(1, page - 2);
+  const end = Math.min(totalPages, page + 2);
+  const base = 'px-3 py-1.5 rounded-lg border text-sm ';
+%>
+<nav class="flex flex-wrap items-center justify-between gap-3 mt-4">
+  <p class="text-sm text-gray-500">Hiển thị <%= from %>–<%= to %> / <%= total %> tài sản</p>
+  <% if (totalPages > 1) { %>
+    <div class="flex items-center gap-1">
+      <% if (page > 1) { %><a href="<%= pageUrl(page - 1) %>" class="<%= base %>bg-white hover:bg-gray-50">‹</a><% } %>
+      <% if (start > 1) { %><a href="<%= pageUrl(1) %>" class="<%= base %>bg-white hover:bg-gray-50">1</a><span class="px-1 text-gray-400">…</span><% } %>
+      <% for (let p = start; p <= end; p++) { %>
+        <a href="<%= pageUrl(p) %>" class="<%= base %><%= p === page ? 'bg-brand text-white border-brand' : 'bg-white hover:bg-gray-50' %>"><%= p %></a>
+      <% } %>
+      <% if (end < totalPages) { %><span class="px-1 text-gray-400">…</span><a href="<%= pageUrl(totalPages) %>" class="<%= base %>bg-white hover:bg-gray-50"><%= totalPages %></a><% } %>
+      <% if (page < totalPages) { %><a href="<%= pageUrl(page + 1) %>" class="<%= base %>bg-white hover:bg-gray-50">›</a><% } %>
+    </div>
+  <% } %>
+</nav>

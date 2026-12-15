@@ -1,0 +1,128 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+<% const totalCost = maintenances.reduce((s, m) => s + Number(m.cost || 0), 0); %>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+  <a href="/assets" class="text-sm text-brand hover:underline">← Quay lại danh sách</a>
+
+  <div class="grid md:grid-cols-3 gap-4 mt-3">
+    <!-- Thông tin chính -->
+    <div class="md:col-span-2 bg-white rounded-xl shadow p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-2xl font-bold"><%= asset.asset_code %></h1>
+        <%- include('../partials/status-badge', { status: asset.status }) %>
+      </div>
+      <p class="mt-1 <%= STATUS[asset.status]?.strike ? 'line-through text-gray-400' : 'text-gray-600' %>"><%= asset.name %></p>
+      <p class="text-xs text-gray-500 mt-1">
+        Đã bảo trì <b><%= maintenances.length %></b> lần · <b><%= tickets.length %></b> sự cố được báo
+      </p>
+
+      <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-3 mt-5 text-sm">
+        <div><dt class="text-gray-500">Loại</dt><dd><%= asset.category_name %></dd></div>
+        <div><dt class="text-gray-500">Serial</dt><dd><%= asset.serial %></dd></div>
+        <div><dt class="text-gray-500">Ngày mua</dt><dd><%= fmtDate(asset.purchase_date) %></dd></div>
+        <div><dt class="text-gray-500">Hết hạn bảo hành</dt><dd><%= fmtDate(asset.warranty_expiry) %></dd></div>
+        <div><dt class="text-gray-500">Giá</dt><dd><%= fmtMoney(asset.price) %></dd></div>
+        <div>
+          <dt class="text-gray-500">Người sử dụng</dt>
+          <dd><%= asset.holder_name ? (asset.holder_code ? asset.holder_code + ' - ' + asset.holder_name : asset.holder_name) : '—' %></dd>
+        </div>
+        <div>
+          <dt class="text-gray-500">Vị trí</dt>
+          <dd><%= [asset.department, asset.location].filter(Boolean).join(' · ') || '—' %></dd>
+        </div>
+        <div>
+          <dt class="text-gray-500">Chu kỳ bảo trì</dt>
+          <dd><%= asset.maintenance_interval_days ? asset.maintenance_interval_days + ' ngày' : 'Không định kỳ' %></dd>
+        </div>
+      </dl>
+
+      <% if (currentUser.role === 'admin') { %>
+        <div class="flex flex-wrap items-center gap-3 mt-6 pt-4 border-t">
+          <% if (asset.status !== 'disposed') { %>
+            <a href="/assets/<%= asset.id %>/edit" class="px-4 py-2 rounded-lg bg-brand text-white text-sm">Sửa</a>
+          <% } %>
+          <form method="POST" action="/assets/<%= asset.id %>/delete" class="ml-auto"
+                onsubmit="return confirm('Xóa tài sản <%= asset.asset_code %>? (xóa mềm, dữ liệu vẫn được giữ)');">
+            <button class="px-4 py-2 rounded-lg border border-red-300 text-red-600 text-sm hover:bg-red-50">Xóa</button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- Ảnh + QR -->
+    <div class="space-y-4">
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <% if (asset.image) { %>
+          <img src="/uploads/<%= asset.image %>" alt="" class="w-full h-44 object-cover rounded-lg">
+        <% } else { %>
+          <div class="h-44 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 text-sm">Chưa có ảnh</div>
+        <% } %>
+      </div>
+
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <img src="<%= qr %>" alt="QR <%= asset.asset_code %>" class="mx-auto w-44 h-44">
+        <p class="text-xs text-gray-500 mt-2">Quét bằng camera điện thoại để mở trang này</p>
+        <a href="<%= qr %>" download="<%= asset.asset_code %>.png"
+           class="inline-block mt-2 text-xs text-brand hover:underline">Tải mã QR</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lịch sử bảo trì + Lịch sử sự cố -->
+  <div class="grid md:grid-cols-2 gap-4 mt-4">
+    <section class="bg-white rounded-xl shadow p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="font-semibold">Lịch sử bảo trì</h2>
+          <p class="text-xs text-gray-500">Tổng chi phí: <%= fmtMoney(totalCost) %></p>
+        </div>
+        <% if (['admin', 'tech'].includes(currentUser.role) && asset.status !== 'disposed') { %>
+          <a href="/maintenance/new?asset_id=<%= asset.id %>" class="text-sm text-brand hover:underline">+ Ghi bảo trì</a>
+        <% } %>
+      </div>
+      <% if (!maintenances.length) { %>
+        <p class="text-sm text-gray-500">Chưa có lần bảo trì nào.</p>
+      <% } else { %>
+        <ul class="divide-y text-sm">
+          <% maintenances.forEach((m) => { %>
+            <li class="py-2.5">
+              <div class="flex justify-between font-medium">
+                <span><%= fmtDate(m.maintenance_date) %></span>
+                <span><%= Number(m.cost) ? fmtMoney(m.cost) : 'Không phát sinh' %></span>
+              </div>
+              <p class="text-gray-600 mt-0.5"><%= m.note %></p><% if (m.technician) { %><p class="text-xs text-gray-500">Kỹ thuật viên: <%= m.technician %></p><% } %>
+              <% if (m.next_date) { %><p class="text-xs text-gray-500">Lịch kế tiếp: <%= fmtDate(m.next_date) %></p><% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="bg-white rounded-xl shadow p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Lịch sử sự cố</h2>
+        <% if (asset.status !== 'disposed') { %>
+          <a href="/tickets/new?asset_id=<%= asset.id %>" class="text-sm text-brand hover:underline">+ Báo sự cố</a>
+        <% } %>
+      </div>
+      <% if (!tickets.length) { %>
+        <p class="text-sm text-gray-500">Chưa có sự cố nào được báo.</p>
+      <% } else { %>
+        <ul class="divide-y text-sm">
+          <% tickets.forEach((t) => { %>
+            <li class="py-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <a href="/tickets/<%= t.id %>" class="font-medium hover:underline"><%= t.ticket_code ? t.ticket_code + ' · ' : '' %><%= t.title %></a>
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium <%= ticketUi.status(t.status).cls %>"><%= ticketUi.status(t.status).label %></span>
+              </div>
+              <p class="text-gray-600 mt-0.5"><%= t.description %></p>
+              <p class="text-xs text-gray-500 mt-0.5"><%= t.reporter_name %> · <%= fmtDate(t.created_at) %></p>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+</main>
+<%- include('../partials/footer') %>

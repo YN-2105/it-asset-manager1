@@ -1,0 +1,190 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<% const cols = [
+  { key: 'pending',    title: 'Mới',  head: 'bg-gray-500' },
+  { key: 'processing', title: 'Đang xử lý', head: 'bg-yellow-500' },
+  { key: 'resolved',   title: 'Đã giải quyết',    head: 'bg-green-600' }
+]; %>
+
+<main class="max-w-7xl mx-auto px-4 py-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <h1 class="text-xl font-bold">Quản lý sự cố</h1>
+    <div class="flex items-center gap-3">
+      <div class="inline-flex rounded-lg overflow-hidden border text-sm bg-white">
+        <a href="/tickets?view=board" class="px-3 py-1.5 <%= view === 'board' ? 'bg-brand text-white' : 'hover:bg-gray-50' %>">Bảng công việc</a>
+        <a href="/tickets?view=list" class="px-3 py-1.5 <%= view === 'list' ? 'bg-brand text-white' : 'hover:bg-gray-50' %>">Danh sách</a>
+      </div>
+      <a href="/tickets/new" class="bg-brand hover:bg-brand-dark text-white px-4 py-1.5 rounded-lg text-sm font-medium">Tạo yêu cầu</a>
+    </div>
+  </div>
+
+  <!-- Bộ lọc. Bảng công việc: mức độ ưu tiên + người phụ trách. Danh sách: thêm trạng thái -->
+  <form method="GET" action="/tickets" class="flex flex-wrap items-center gap-2 mb-4 text-sm">
+    <input type="hidden" name="view" value="<%= view %>">
+    <% if (view === 'list') { %>
+      <select name="status" class="border rounded-lg px-3 py-1.5 bg-white">
+        <option value="">Tất cả trạng thái</option>
+        <% Object.keys(ticketUi.STATUS).forEach(k => { %>
+          <option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= ticketUi.STATUS[k].label %></option>
+        <% }) %>
+      </select>
+    <% } %>
+    <select name="priority" class="border rounded-lg px-3 py-1.5 bg-white">
+      <option value="">Mức độ ưu tiên</option>
+      <% Object.keys(ticketUi.PRIORITY).forEach(k => { %>
+        <option value="<%= k %>" <%= filters.priority === k ? 'selected' : '' %>><%= ticketUi.PRIORITY[k].label %></option>
+      <% }) %>
+    </select>
+    <!-- Chọn từ danh sách gợi ý hoặc tự gõ tên người phụ trách -->
+    <input name="assignee" list="assigneeList" value="<%= filters.assignee %>" autocomplete="off"
+           placeholder="Người phụ trách" aria-label="Người phụ trách"
+           class="border rounded-lg px-3 py-1.5 bg-white w-48">
+    <datalist id="assigneeList">
+      <% technicians.forEach(a => { %><option value="<%= a.name %>"></option><% }) %>
+    </datalist>
+    <button class="bg-gray-800 text-white px-3 py-1.5 rounded-lg">Lọc</button>
+    <a href="/tickets?view=<%= view %>" class="text-gray-500 hover:underline">Xóa lọc</a>
+  </form>
+
+  <% if (view === 'board') { %>
+    <p id="boardError" class="hidden mb-3 bg-red-100 text-red-800 px-4 py-2 rounded text-sm"></p>
+
+    <div class="grid md:grid-cols-3 gap-4">
+      <% cols.forEach(col => { const items = tickets.filter(t => t.status === col.key); %>
+        <section class="bg-gray-200/60 rounded-xl">
+          <header class="flex items-center justify-between px-3 py-2 rounded-t-xl text-white font-semibold <%= col.head %>">
+            <span><%= col.title %></span><span class="text-sm bg-white/25 rounded-full px-2"><%= items.length %></span>
+          </header>
+          <div class="dropzone p-2 space-y-2 min-h-[140px] rounded-b-xl" data-status="<%= col.key %>">
+            <% items.forEach(t => { const pr = ticketUi.priority(t.priority_eff || t.priority), sla = ticketUi.sla(t); %>
+              <a href="/tickets/<%= t.id %>" draggable="true" data-id="<%= t.id %>" data-status="<%= t.status %>"
+                 class="ticket-card block bg-white rounded-lg shadow-sm hover:shadow p-3 border-l-4 <%= pr.border %>">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono text-gray-500"><%= t.ticket_code %></span>
+                  <span class="px-2 py-0.5 rounded-full <%= pr.cls %>"><%= pr.label %><%= t.escalated ? ' ↑' : '' %></span>
+                </div>
+                <p class="font-medium text-sm mt-1"><%= t.title %></p>
+                <p class="text-xs text-gray-500 mt-1"><%= t.asset_code ? t.asset_code + ' - ' + t.asset_name : 'Chưa rõ tài sản' %></p>
+                <div class="flex items-center justify-between mt-2">
+                  <span class="flex items-center gap-1.5 text-xs text-gray-600">
+                    <span class="w-6 h-6 rounded-full bg-brand text-white grid place-items-center text-[11px] font-semibold"><%= ticketUi.initial(t.reporter_name) %></span>
+                    <%= t.reporter_name %>
+                  </span>
+                  <span class="text-xs <%= sla.cls %>"><%= sla.text %></span>
+                </div>
+                <% if (t.assignee_name) { %><p class="text-xs text-gray-400 mt-1">Phụ trách: <%= t.assignee_name %></p><% } %>
+              </a>
+            <% }) %>
+          </div>
+        </section>
+      <% }) %>
+    </div>
+
+    <!-- Hộp nhập giải pháp khi kéo sang Đã giải quyết -->
+    <div id="resolveModal" class="hidden fixed inset-0 bg-black/40 z-50 grid place-items-center px-4">
+      <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-5">
+        <h2 class="font-semibold mb-1">Giải quyết yêu cầu</h2>
+        <p class="text-sm text-gray-500 mb-3">Nhập giải pháp xử lý. Chưa có giải pháp thì chưa giải quyết được yêu cầu.</p>
+        <textarea id="resolutionInput" rows="4" class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="VD: Thay trục cuốn giấy, đã in thử bình thường"></textarea>
+        <p id="modalError" class="hidden mt-2 text-sm text-red-600"></p>
+        <div class="flex justify-end gap-2 mt-4">
+          <button id="resolveCancel" type="button" class="px-4 py-1.5 rounded-lg border text-sm">Hủy</button>
+          <button id="resolveOk" type="button" class="px-4 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-medium">Giải quyết</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Chỉ cho 2 bước hợp lệ. Backend vẫn kiểm tra lại, đây chỉ để giao diện mượt.
+      const allowed = { pending: ['processing'], processing: ['resolved'] };
+      const errBox = document.getElementById('boardError');
+      let dragged = null, pendingId = null;
+
+      function showError(msg) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+
+      async function move(id, to, resolution) {
+        const res = await fetch('/tickets/' + id + '/move', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to, resolution })
+        });
+        const data = await res.json().catch(() => ({ ok: false, error: 'Có lỗi xảy ra, thử lại sau.' }));
+        if (data.ok) location.reload();
+        return data;
+      }
+
+      document.querySelectorAll('.ticket-card').forEach(card => {
+        card.addEventListener('dragstart', e => {
+          dragged = card; e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', card.dataset.id);
+          card.classList.add('opacity-50');
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('opacity-50'); dragged = null;
+          document.querySelectorAll('.dropzone').forEach(z => z.classList.remove('ring-2', 'ring-blue-400'));
+        });
+      });
+
+      document.querySelectorAll('.dropzone').forEach(zone => {
+        const ok = () => dragged && (allowed[dragged.dataset.status] || []).includes(zone.dataset.status);
+        zone.addEventListener('dragover', e => { if (ok()) { e.preventDefault(); zone.classList.add('ring-2', 'ring-blue-400'); } });
+        zone.addEventListener('dragleave', () => zone.classList.remove('ring-2', 'ring-blue-400'));
+        zone.addEventListener('drop', async e => {
+          e.preventDefault(); zone.classList.remove('ring-2', 'ring-blue-400');
+          if (!ok()) return;
+          const id = dragged.dataset.id, to = zone.dataset.status;
+          if (to === 'resolved') {
+            pendingId = id;
+            document.getElementById('resolutionInput').value = '';
+            document.getElementById('modalError').classList.add('hidden');
+            document.getElementById('resolveModal').classList.remove('hidden');
+            document.getElementById('resolutionInput').focus();
+          } else {
+            const r = await move(id, to);
+            if (!r.ok) showError(r.error);
+          }
+        });
+      });
+
+      document.getElementById('resolveCancel').onclick = () =>
+        document.getElementById('resolveModal').classList.add('hidden');
+      document.getElementById('resolveOk').onclick = async () => {
+        const text = document.getElementById('resolutionInput').value.trim();
+        const box = document.getElementById('modalError');
+        if (text.length < 5) { box.textContent = 'Hãy nhập giải pháp xử lý (ít nhất 5 ký tự).'; box.classList.remove('hidden'); return; }
+        const r = await move(pendingId, 'resolved', text);
+        if (!r.ok) { box.textContent = r.error; box.classList.remove('hidden'); }
+      };
+    </script>
+
+  <% } else { %>
+    <% if (!tickets.length) { %>
+      <div class="bg-white rounded-xl shadow p-8 text-center text-gray-500">Không có yêu cầu nào khớp bộ lọc.</div>
+    <% } else { %>
+      <div class="bg-white rounded-xl shadow overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-left text-gray-500">
+            <tr><th class="px-4 py-2">Mã</th><th class="px-4 py-2">Tiêu đề</th><th class="px-4 py-2">Tài sản</th>
+                <th class="px-4 py-2">Người yêu cầu</th><th class="px-4 py-2">Ưu tiên</th><th class="px-4 py-2">Trạng thái</th>
+                <th class="px-4 py-2">Người phụ trách</th><th class="px-4 py-2">SLA</th></tr>
+          </thead>
+          <tbody class="divide-y">
+            <% tickets.forEach(t => { const st = ticketUi.status(t.status), pr = ticketUi.priority(t.priority_eff || t.priority), sla = ticketUi.sla(t); %>
+              <tr class="hover:bg-gray-50">
+                <td class="px-4 py-2 font-mono text-gray-500"><%= t.ticket_code %></td>
+                <td class="px-4 py-2"><a href="/tickets/<%= t.id %>" class="text-brand hover:underline font-medium"><%= t.title %></a></td>
+                <td class="px-4 py-2"><%= t.asset_code || '-' %></td>
+                <td class="px-4 py-2"><%= t.reporter_name %></td>
+                <td class="px-4 py-2"><span class="text-xs px-2 py-0.5 rounded-full <%= pr.cls %>"><%= pr.label %><%= t.escalated ? ' ↑' : '' %></span></td>
+                <td class="px-4 py-2"><span class="text-xs px-2 py-0.5 rounded-full <%= st.cls %>"><%= st.label %></span></td>
+                <td class="px-4 py-2"><%= t.assignee_name || '-' %></td>
+                <td class="px-4 py-2 <%= sla.cls %>"><%= sla.text || '-' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

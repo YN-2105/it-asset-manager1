@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | Quản lý tài sản CNTT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        colors: { brand: { DEFAULT: '#1E40AF', dark: '#1E3A8A', light: '#DBEAFE' } },
+        fontFamily: { sans: ['"Be Vietnam Pro"', 'sans-serif'] }
+      } }
+    }
+  </script>
+    <style>
+    body { min-height: 100vh; }
+    /* Ảnh nền cố định, không cuộn theo trang */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background: url('/images/bg.jpg') center / cover no-repeat;
+    }
+    /* Lớp phủ trắng mờ để chữ không chìm vào ảnh */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: rgba(255, 255, 255, 0.55);
+    }
+  </style>
+</head>
+<body class="font-sans text-gray-800">

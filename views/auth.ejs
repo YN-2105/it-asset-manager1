@@ -1,0 +1,141 @@
+<%- include('partials/head', { title }) %>
+<%
+  const val = (k) => (values && values[k] != null ? values[k] : '');
+  const err = (k) => (errors && errors[k] ? errors[k].msg : '');
+  const field = (k) => 'w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 ' +
+    (err(k) ? 'border-red-500 focus:ring-red-400' : 'focus:ring-brand');
+  const hasFlash = (success && success.length) || (error && error.length) || Object.keys(errors || {}).length > 0;
+  // Chỉ tự mở form khi có thông báo (đăng nhập sai, lỗi đăng ký, đăng ký thành công)
+  const openNow = hasFlash ? mode : '';
+%>
+<div class="min-h-screen px-4 py-8 flex items-center">
+  <div class="max-w-5xl mx-auto w-full">
+    <%- include('partials/auth-banner') %>
+  </div>
+</div>
+
+<!-- ===== Form Đăng nhập (cửa sổ nổi) ===== -->
+<div id="modal-login" class="auth-modal hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="t-login">
+  <div class="relative bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl p-8">
+    <button type="button" data-close class="absolute top-3 right-4 text-2xl leading-none text-gray-400 hover:text-gray-700" aria-label="Đóng">&times;</button>
+    <h2 id="t-login" class="text-2xl font-bold text-brand text-center">Đăng nhập</h2>
+    <p class="text-sm text-gray-500 text-center mb-6">Chào mừng bạn quay lại</p>
+
+    <% if (success && success.length) { %><div class="bg-green-100 text-green-800 text-sm px-3 py-2 rounded mb-4"><%= success %></div><% } %>
+    <% if (mode === 'login' && error && error.length) { %><div class="bg-red-100 text-red-800 text-sm px-3 py-2 rounded mb-4"><%= error %></div><% } %>
+
+    <form method="POST" action="/login" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Email</label>
+        <input type="email" name="email" required autocomplete="username"
+               class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand">
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Mật khẩu</label>
+        <input type="password" name="password" required autocomplete="current-password"
+               class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand">
+      </div>
+      <button class="w-full bg-brand hover:bg-brand-dark text-white font-medium py-2 rounded-lg">Đăng nhập</button>
+    </form>
+    <p class="text-sm text-center text-gray-500 mt-5">Chưa có tài khoản? <button type="button" data-open="register" class="text-brand font-medium hover:underline">Đăng ký</button></p>
+  </div>
+</div>
+
+<!-- ===== Form Đăng ký (cửa sổ nổi) ===== -->
+<div id="modal-register" class="auth-modal hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="t-register">
+  <div class="relative bg-white w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl p-8">
+    <button type="button" data-close class="absolute top-3 right-4 text-2xl leading-none text-gray-400 hover:text-gray-700" aria-label="Đóng">&times;</button>
+    <h2 id="t-register" class="text-2xl font-bold text-brand text-center">Tạo tài khoản</h2>
+    <p class="text-sm text-gray-500 text-center mb-6">Tài khoản mới có quyền người dùng: xem máy được giao và gửi yêu cầu sự cố</p>
+
+    <% if (mode === 'register' && Object.keys(errors || {}).length) { %>
+      <div class="bg-red-50 text-red-700 text-sm px-3 py-2 rounded mb-4">Vui lòng kiểm tra lại các ô được đánh dấu đỏ.</div>
+    <% } %>
+
+    <form method="POST" action="/register" class="grid md:grid-cols-2 gap-4" novalidate>
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium mb-1">Họ và tên <span class="text-red-500">*</span></label>
+        <input type="text" name="name" value="<%= val('name') %>" maxlength="100" required autocomplete="name" class="<%= field('name') %>">
+        <% if (err('name')) { %><p class="text-xs text-red-600 mt-1"><%= err('name') %></p><% } %>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Mã nhân viên <span class="text-gray-400 font-normal">(không bắt buộc)</span></label>
+        <input type="text" name="employee_code" value="<%= val('employee_code') %>" maxlength="20" placeholder="VD: NV005" class="<%= field('employee_code') %> uppercase">
+        <% if (err('employee_code')) { %><p class="text-xs text-red-600 mt-1"><%= err('employee_code') %></p><% } %>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Phòng ban <span class="text-red-500">*</span></label>
+        <select name="department" required class="<%= field('department') %> bg-white">
+          <option value="">-- Chọn phòng ban --</option>
+          <% departments.forEach(d => { %>
+            <option value="<%= d.name %>" <%= val('department') === d.name ? 'selected' : '' %>><%= d.name %></option>
+          <% }) %>
+        </select>
+        <% if (err('department')) { %><p class="text-xs text-red-600 mt-1"><%= err('department') %></p><% } %>
+      </div>
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium mb-1">Email <span class="text-red-500">*</span></label>
+        <input type="email" name="email" value="<%= val('email') %>" maxlength="100" required autocomplete="email" class="<%= field('email') %>">
+        <% if (err('email')) { %><p class="text-xs text-red-600 mt-1"><%= err('email') %></p><% } %>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Mật khẩu <span class="text-red-500">*</span></label>
+        <input type="password" name="password" required minlength="6" autocomplete="new-password" class="<%= field('password') %>">
+        <% if (err('password')) { %><p class="text-xs text-red-600 mt-1"><%= err('password') %></p>
+        <% } else { %><p class="text-xs text-gray-400 mt-1">Ít nhất 6 ký tự, gồm chữ và số</p><% } %>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Nhập lại mật khẩu <span class="text-red-500">*</span></label>
+        <input type="password" name="confirm_password" required autocomplete="new-password" class="<%= field('confirm_password') %>">
+        <% if (err('confirm_password')) { %><p class="text-xs text-red-600 mt-1"><%= err('confirm_password') %></p><% } %>
+      </div>
+      <div class="md:col-span-2">
+        <button class="w-full bg-brand hover:bg-brand-dark text-white font-medium py-2 rounded-lg">Đăng ký</button>
+      </div>
+    </form>
+    <p class="text-sm text-center text-gray-500 mt-5">Đã có tài khoản? <button type="button" data-open="login" class="text-brand font-medium hover:underline">Đăng nhập</button></p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const modals = { login: document.getElementById('modal-login'), register: document.getElementById('modal-register') };
+    const btns = document.querySelectorAll('.auth-btn');
+    const ON = ['bg-brand', 'text-white', 'shadow', 'hover:bg-brand-dark'];
+    const OFF = ['bg-white', 'text-brand', 'ring-1', 'ring-brand', 'hover:bg-brand-light'];
+
+    function paint(active) {
+      btns.forEach(b => {
+        const on = b.dataset.open === active;
+        b.classList.remove(...ON, ...OFF);
+        b.classList.add(...(on ? ON : OFF));
+      });
+    }
+    function closeAll() {
+      Object.values(modals).forEach(m => m.classList.add('hidden'));
+      document.body.style.overflow = '';
+      paint('');
+    }
+    function open(name) {
+      Object.entries(modals).forEach(([k, m]) => m.classList.toggle('hidden', k !== name));
+      document.body.style.overflow = 'hidden';
+      paint(name);
+      const first = modals[name].querySelector('input:not([type=hidden]), select');
+      const bad = modals[name].querySelector('.border-red-500');
+      setTimeout(() => (bad || first) && (bad || first).focus(), 50);
+    }
+
+    document.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-open]');
+      if (o) return open(o.dataset.open);
+      if (e.target.closest('[data-close]')) return closeAll();
+      if (e.target.classList.contains('auth-modal')) closeAll(); // bấm nền tối để đóng
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+
+    paint('');
+    const start = '<%= openNow %>';
+    if (start) open(start);
+  })();
+</script>
+<%- include('partials/footer') %>

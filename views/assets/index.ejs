@@ -1,0 +1,105 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+<%
+  const hasFilter = filters.q || filters.status || filters.category || filters.department;
+  const placeText = (a) => [a.department, a.location].filter(Boolean).join(' · ');
+  const holderText = (a) => {
+    if (a.category_code !== 'PC') return placeText(a);
+    if (!a.holder_name) return '—';
+    return a.holder_code ? `${a.holder_code} - ${a.holder_name}` : a.holder_name;
+  };
+%>
+
+<main class="max-w-7xl mx-auto px-4 py-6">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-xl font-bold">Tài sản <span class="text-sm font-normal text-gray-500">(<%= total %>)</span></h1>
+    <% if (currentUser.role === 'admin') { %>
+      <a href="/assets/new" class="bg-brand hover:bg-brand-dark text-white text-sm font-medium px-4 py-2 rounded-lg">+ Thêm tài sản mới</a>
+    <% } %>
+  </div>
+
+  <form method="GET" action="/assets" class="bg-white rounded-xl shadow p-3 mb-3 grid gap-2 md:grid-cols-6">
+    <input name="q" value="<%= filters.q %>" placeholder="Tìm theo loại tài sản, mã, serial (gõ không dấu cũng được)…"
+           class="border rounded-lg px-3 py-2 text-sm md:col-span-2">
+    <select name="category" onchange="this.form.submit()" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Mọi loại</option>
+      <% categories.forEach((c) => { %>
+        <option value="<%= c.id %>" <%= String(filters.category) === String(c.id) ? 'selected' : '' %>><%= c.name %></option>
+      <% }) %>
+    </select>
+    <select name="status" onchange="this.form.submit()" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Mọi trạng thái</option>
+      <% Object.entries(STATUS).forEach(([k, s]) => { %>
+        <option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= s.label %></option>
+      <% }) %>
+    </select>
+    <select name="department" onchange="this.form.submit()" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Mọi phòng ban</option>
+      <% departments.forEach((d) => { %>
+        <option value="<%= d.name %>" <%= filters.department === d.name ? 'selected' : '' %>><%= d.name %> (<%= d.code %>)</option>
+      <% }) %>
+    </select>
+    <button class="bg-brand hover:bg-brand-dark text-white rounded-lg py-2 text-sm font-medium">Tìm</button>
+  </form>
+  <% if (hasFilter) { %>
+    <p class="mb-3 text-sm"><a href="/assets" class="text-brand hover:underline">× Xóa bộ lọc</a></p>
+  <% } %>
+
+  <% if (!assets.length) { %>
+    <div class="bg-white rounded-xl shadow p-8 text-center text-gray-500">Không có tài sản nào phù hợp.</div>
+  <% } else { %>
+    <div class="hidden md:block bg-white rounded-xl shadow overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-left text-gray-600">
+          <tr>
+            <th class="px-4 py-3">Mã</th>
+            <th class="px-4 py-3">Tên</th>
+            <th class="px-4 py-3">Loại</th>
+            <th class="px-4 py-3">Người sử dụng / Vị trí</th>
+            <th class="px-4 py-3">Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          <% assets.forEach((a) => { %>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-medium"><a class="text-brand hover:underline" href="/assets/<%= a.id %>"><%= a.asset_code %></a></td>
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <% if (a.image) { %><img src="/uploads/<%= a.image %>" alt="" class="w-9 h-9 rounded-lg object-cover border"><% } %>
+                  <div>
+                    <a href="/assets/<%= a.id %>" class="hover:underline <%= STATUS[a.status]?.strike ? 'line-through text-gray-400' : '' %>"><%= a.name %></a>
+                    <p class="text-xs text-gray-500"><%= placeText(a) %></p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3"><%= a.category_name %></td>
+              <td class="px-4 py-3"><%= holderText(a) %></td>
+              <td class="px-4 py-3"><%- include('../partials/status-badge', { status: a.status }) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="md:hidden space-y-3">
+      <% assets.forEach((a) => { %>
+        <a href="/assets/<%= a.id %>" class="block bg-white rounded-xl shadow p-4">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-brand"><%= a.asset_code %></span>
+            <%- include('../partials/status-badge', { status: a.status }) %>
+          </div>
+          <div class="flex items-center gap-3 mt-2">
+            <% if (a.image) { %><img src="/uploads/<%= a.image %>" alt="" class="w-12 h-12 rounded-lg object-cover border"><% } %>
+            <div>
+              <p class="<%= STATUS[a.status]?.strike ? 'line-through text-gray-400' : '' %>"><%= a.name %></p>
+              <p class="text-xs text-gray-500"><%= a.category_name %> · <%= placeText(a) %><%= a.category_code === 'PC' ? ' · ' + (holderText(a) === '—' ? 'Chưa giao nhân viên' : holderText(a)) : '' %></p>
+            </div>
+          </div>
+        </a>
+      <% }) %>
+    </div>
+
+    <%- include('../partials/pagination') %>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

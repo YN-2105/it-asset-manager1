@@ -1,0 +1,47 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <h1 class="text-xl font-bold">Yêu cầu của tôi</h1>
+    <div class="flex items-center gap-3">
+      <form method="GET" action="/tickets">
+        <select name="status" onchange="this.form.submit()" class="border rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="">Tất cả trạng thái</option>
+          <% Object.keys(ticketUi.STATUS).forEach(k => { %>
+            <option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= ticketUi.STATUS[k].label %></option>
+          <% }) %>
+        </select>
+      </form>
+      <a href="/tickets/new" class="bg-brand hover:bg-brand-dark text-white px-4 py-1.5 rounded-lg text-sm font-medium">Tạo yêu cầu</a>
+    </div>
+  </div>
+
+  <% if (!tickets.length) { %>
+    <div class="bg-white rounded-xl shadow p-8 text-center text-gray-500">
+      <%= filters.status ? 'Không có yêu cầu nào ở trạng thái này.' : 'Bạn chưa tạo yêu cầu nào.' %>
+      <a href="/tickets/new" class="text-brand hover:underline">Tạo yêu cầu mới</a>
+    </div>
+  <% } else { %>
+    <div class="bg-white rounded-xl shadow overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-left text-gray-500">
+          <tr><th class="px-4 py-2">Mã</th><th class="px-4 py-2">Tiêu đề</th><th class="px-4 py-2">Tài sản</th>
+              <th class="px-4 py-2">Trạng thái</th><th class="px-4 py-2">Ngày tạo</th></tr>
+        </thead>
+        <tbody class="divide-y">
+          <% tickets.forEach(t => { const st = ticketUi.status(t.status); %>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-2 font-mono text-gray-500"><%= t.ticket_code %></td>
+              <td class="px-4 py-2"><a href="/tickets/<%= t.id %>" class="text-brand hover:underline font-medium"><%= t.title %></a></td>
+              <td class="px-4 py-2"><%= t.asset_code ? t.asset_code + ' - ' + t.asset_name : '-' %></td>
+              <td class="px-4 py-2"><span class="text-xs px-2 py-0.5 rounded-full <%= st.cls %>"><%= st.label %></span></td>
+              <td class="px-4 py-2 text-gray-500"><%= t.created_at %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>

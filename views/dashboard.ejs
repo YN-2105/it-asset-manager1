@@ -1,0 +1,168 @@
+<%- include('partials/head', { title }) %>
+<%- include('partials/navbar') %>
+
+<main class="max-w-7xl mx-auto px-4 py-6">
+  <h1 class="text-xl font-bold mb-4">Tổng quan</h1>
+
+    <!-- 4 thẻ thống kê: bấm vào để xem chi tiết bên dưới -->
+  <% const cards = [
+    { key: 'total',   label: 'Tổng tài sản',          value: stats.total,   border: 'border-blue-600',   text: 'text-blue-700' },
+    { key: 'broken',  label: 'Đang hỏng',             value: stats.broken,  border: 'border-red-500',    text: 'text-red-600' },
+    { key: 'soon',    label: 'Sắp bảo trì (7 ngày)',  value: stats.soon,    border: 'border-yellow-400', text: 'text-yellow-600' },
+    { key: 'pending', label: 'Yêu cầu chờ tiếp nhận', value: stats.pending, border: 'border-orange-500', text: 'text-orange-600' }
+  ]; %>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" role="tablist">
+    <% cards.forEach(c => { %>
+      <button type="button" data-tab="<%= c.key %>" role="tab"
+        class="stat-card text-left bg-white rounded-xl shadow p-4 border-l-4 <%= c.border %> transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+        <p class="text-sm text-gray-500"><%= c.label %></p>
+        <p class="text-3xl font-bold <%= c.text %>"><%= c.value %></p>
+        <p class="text-xs text-gray-400 mt-1">Bấm để xem chi tiết</p>
+      </button>
+    <% }) %>
+  </div>
+
+  <div class="bg-white rounded-xl shadow p-4 mt-6">
+
+    <!-- Tổng tài sản -->
+    <section data-panel="total">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Tổng quan tài sản</h2>
+        <a href="/assets" class="text-sm text-brand hover:underline">Xem tất cả</a>
+      </div>
+      <p class="text-xs text-gray-500 mb-1">Theo loại thiết bị</p>
+      <div class="flex flex-wrap gap-2 mb-3">
+        <% byCategory.forEach(c => { %>
+          <a href="/assets?category=<%= c.id %>" class="px-3 py-1 rounded-full bg-brand-light text-brand text-sm hover:bg-blue-200">
+            <%= c.name %>: <b><%= c.total %></b></a>
+        <% }) %>
+      </div>
+      <p class="text-xs text-gray-500 mb-1">Theo trạng thái</p>
+      <div class="flex flex-wrap gap-2 mb-4">
+        <% byStatus.forEach(s => { %>
+          <a href="/assets?status=<%= s.status %>" class="px-3 py-1 rounded-full text-sm hover:opacity-80 <%= STATUS[s.status].badge %>">
+            <%= STATUS[s.status].label %>: <b><%= s.total %></b></a>
+        <% }) %>
+      </div>
+      <%- include('partials/dashboard-assets', { rows: assets, empty: 'Chưa có tài sản nào.' }) %>
+      <% if (stats.total > limit) { %><p class="text-xs text-gray-500 mt-2">Hiển thị <%= limit %> / <%= stats.total %> tài sản. <a href="/assets" class="text-brand hover:underline">Xem đầy đủ</a></p><% } %>
+    </section>
+
+    <!-- Đang hỏng -->
+    <section data-panel="broken" class="hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Thiết bị đang hỏng</h2>
+        <a href="/assets?status=broken" class="text-sm text-brand hover:underline">Xem tất cả</a>
+      </div>
+      <%- include('partials/dashboard-assets', { rows: brokenAssets, empty: 'Không có thiết bị nào đang hỏng.' }) %>
+      <% if (stats.broken > limit) { %><p class="text-xs text-gray-500 mt-2">Hiển thị <%= limit %> / <%= stats.broken %> thiết bị. <a href="/assets?status=broken" class="text-brand hover:underline">Xem đầy đủ</a></p><% } %>
+    </section>
+
+    <!-- Sắp bảo trì -->
+    <section data-panel="soon" class="hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Thiết bị sắp đến hạn bảo trì (7 ngày tới)</h2>
+        <% if (isStaff) { %><a href="/maintenance" class="text-sm text-brand hover:underline">Xem lịch bảo trì</a><% } %>
+      </div>
+      <% if (!isStaff) { %>
+        <p class="text-sm text-gray-500">Lịch bảo trì chỉ dành cho quản trị viên và nhân viên IT.</p>
+      <% } else if (!dueSoon.length) { %>
+        <p class="text-sm text-gray-500">Không có thiết bị nào sắp đến hạn bảo trì.</p>
+      <% } else { %>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-gray-500 border-b">
+              <th class="py-2 pr-3">Mã</th><th class="pr-3">Thiết bị</th><th class="pr-3">Phòng ban</th>
+              <th class="pr-3">Bảo trì gần nhất</th><th class="pr-3">Hạn tiếp theo</th><th>Còn lại</th>
+            </tr></thead>
+            <tbody class="divide-y">
+              <% dueSoon.forEach(r => { %>
+                <tr class="hover:bg-gray-50">
+                  <td class="py-2 pr-3 font-mono text-xs"><a href="/assets/<%= r.asset_id %>" class="text-brand hover:underline"><%= r.asset_code %></a></td>
+                  <td class="pr-3"><%= r.asset_name %></td>
+                  <td class="pr-3"><%= r.department || '—' %></td>
+                  <td class="pr-3"><%= fmtDate(r.last_date) %></td>
+                  <td class="pr-3"><%= fmtDate(r.next_date) %></td>
+                  <td><span class="text-xs px-2 py-0.5 rounded-full <%= r.days_left <= 2 ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800' %>"><%= r.days_left === 0 ? 'Hôm nay' : r.days_left + ' ngày' %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <% if (stats.soon > limit) { %><p class="text-xs text-gray-500 mt-2">Hiển thị <%= limit %> / <%= stats.soon %> thiết bị. <a href="/maintenance" class="text-brand hover:underline">Xem đầy đủ</a></p><% } %>
+      <% } %>
+    </section>
+
+    <!-- Yêu cầu chờ tiếp nhận -->
+    <section data-panel="pending" class="hidden">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Yêu cầu chờ tiếp nhận</h2>
+        <a href="/tickets" class="text-sm text-brand hover:underline">Xem tất cả</a>
+      </div>
+      <% if (!pendingTickets.length) { %>
+        <p class="text-sm text-gray-500">Không có yêu cầu nào đang chờ tiếp nhận.</p>
+      <% } else { %>
+        <ul class="divide-y">
+          <% pendingTickets.forEach(t => { const pr = ticketUi.priority(t.priority_eff || t.priority); %>
+            <li>
+              <a href="/tickets/<%= t.id %>" class="flex items-center gap-3 py-2 hover:bg-gray-50">
+                <span class="font-mono text-xs text-gray-500 w-16 shrink-0"><%= t.ticket_code %></span>
+                <span class="flex-1 truncate text-sm"><%= t.title %></span>
+                <span class="hidden sm:inline text-xs text-gray-500"><%= t.asset_code || '' %></span>
+                <span class="hidden sm:inline text-xs text-gray-500"><%= t.reporter_name %></span>
+                <span class="text-xs px-2 py-0.5 rounded-full <%= pr.cls %>"><%= pr.label %><%= t.escalated ? ' ↑' : '' %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+        <% if (stats.pending > limit) { %><p class="text-xs text-gray-500 mt-2">Hiển thị <%= limit %> / <%= stats.pending %> yêu cầu. <a href="/tickets" class="text-brand hover:underline">Xem đầy đủ</a></p><% } %>
+      <% } %>
+    </section>
+  </div>
+  <!-- Yêu cầu mới nhất -->
+  <div class="bg-white rounded-xl shadow p-4 mt-6">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-semibold">Yêu cầu mới nhất</h2>
+      <a href="/tickets" class="text-sm text-brand hover:underline">Xem tất cả</a>
+    </div>
+    <% if (!latestTickets.length) { %>
+      <p class="text-sm text-gray-500">Chưa có yêu cầu nào.</p>
+    <% } else { %>
+      <ul class="divide-y">
+        <% latestTickets.forEach(t => { const st = ticketUi.status(t.status), pr = ticketUi.priority(t.priority_eff || t.priority); %>
+          <li>
+            <a href="/tickets/<%= t.id %>" class="flex items-center gap-3 py-2 hover:bg-gray-50">
+              <span class="font-mono text-xs text-gray-500 w-16 shrink-0"><%= t.ticket_code %></span>
+              <span class="flex-1 truncate text-sm"><%= t.title %></span>
+              <span class="hidden sm:inline text-xs text-gray-500"><%= t.reporter_name %></span>
+              <span class="text-xs px-2 py-0.5 rounded-full <%= pr.cls %>"><%= pr.label %><%= t.escalated ? ' ↑' : '' %></span>
+              <span class="text-xs px-2 py-0.5 rounded-full <%= st.cls %>"><%= st.label %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </div>
+</main>
+
+<script>
+  // Bấm thẻ thống kê để chuyển nội dung chi tiết
+  (function () {
+    const cards = document.querySelectorAll('.stat-card');
+    const panels = document.querySelectorAll('[data-panel]');
+    function show(key) {
+      panels.forEach(p => p.classList.toggle('hidden', p.dataset.panel !== key));
+      cards.forEach(c => {
+        const on = c.dataset.tab === key;
+        c.classList.toggle('ring-2', on);
+        c.classList.toggle('ring-brand', on);
+        c.setAttribute('aria-selected', on);
+      });
+      try { history.replaceState(null, '', '#' + key); } catch (e) {}
+    }
+    cards.forEach(c => c.addEventListener('click', () => show(c.dataset.tab)));
+    const start = location.hash.slice(1);
+    show(['total', 'broken', 'soon', 'pending'].includes(start) ? start : 'total');
+  })();
+</script>
+<%- include('partials/footer') %>

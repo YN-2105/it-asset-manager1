@@ -1,0 +1,12 @@
+<% const nextList = (TRANSITIONS[asset.status] || []).filter((s) => !(locals.hideDisposed && s === 'disposed')); %>
+<% if (currentUser.role === 'admin' && nextList.length) { %>
+  <form method="POST" action="/assets/<%= asset.id %>/status">
+    <select name="status" class="border rounded-lg text-xs px-2 py-1.5 bg-white"
+            onchange="if (this.value && confirm('Chuyển trạng thái tài sản <%= asset.asset_code %>?')) this.form.submit(); else this.value='';">
+      <option value="">Chuyển trạng thái…</option>
+      <% nextList.forEach((s) => { %>
+        <option value="<%= s %>">→ <%= STATUS[s].label %></option>
+      <% }) %>
+    </select>
+  </form>
+<% } %>
